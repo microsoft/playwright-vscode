@@ -15,7 +15,7 @@
  */
 
 import fs from 'fs';
-import glob from 'glob';
+import { glob } from 'glob';
 import path from 'path';
 import { Disposable, EventEmitter, Event } from '../../src/upstream/events';
 import { minimatch } from 'minimatch';
@@ -1188,13 +1188,10 @@ export class VSCode {
     this.workspace.findFiles = async (pattern: string) => {
       const uris: Uri[] = [];
       for (const workspaceFolder of this.workspace.workspaceFolders) {
-        await new Promise<void>(f => {
-          const cwd = workspaceFolder.uri.fsPath;
-          glob(pattern, { cwd }, (err, files) => {
-            uris.push(...files.map(f => Uri.file(path.join(cwd, f))));
-            f();
-          });
-        });
+        const cwd = workspaceFolder.uri.fsPath;
+        // glob@9+ no longer sorts results, keep the order stable.
+        const files = (await glob(pattern, { cwd })).sort((a, b) => a.localeCompare(b, 'en'));
+        uris.push(...files.map(f => Uri.file(path.join(cwd, f))));
       }
       return uris;
     };

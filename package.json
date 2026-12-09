@@ -202,7 +202,6 @@
     "@types/babel__core": "^7.20.3",
     "@types/babel__helper-plugin-utils": "^7.10.2",
     "@types/babel__traverse": "^7.20.3",
-    "@types/glob": "^8.0.0",
     "@types/node": "^18.11.9",
     "@types/stack-utils": "^2.0.1",
     "@types/vscode": "1.93.0",
@@ -217,7 +216,7 @@
     "eslint": "^8.57.0",
     "eslint-plugin-notice": "^0.9.10",
     "eslint-plugin-react-hooks": "^4.6.0",
-    "glob": "^8.0.3",
+    "glob": "^14.0.6",
     "minimatch": "^11.0.10",
     "typescript": "^5.4.3"
   },
