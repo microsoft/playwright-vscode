@@ -14,12 +14,7 @@
  * limitations under the License.
  */
 
-// Rolls @playwright/test to the newest version that was published at least
-// MIN_AGE_DAYS days ago. A version that is only a few days old has not been
-// looked at by anyone yet.
-//
-// "Newest" is the highest version in semver order: alpha, beta and release
-// versions all count. The script never rolls to a lower version.
+// Rolls @playwright/test to the latest alpha, @playwright/test@next.
 //
 // Changes package.json and package-lock.json only. Run `npm ci` to install the
 // new version. On GitHub Actions the new version goes to the "version" step
@@ -31,10 +26,9 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
-const MIN_AGE_DAYS = 8;
 const PACKAGE = '@playwright/test';
+const TAG = 'next';
 const REGISTRY = 'https://registry.npmjs.org/';
-const DAY = 24 * 60 * 60 * 1000;
 const directory = path.join(__dirname, '..');
 
 function npm(args, options) {
@@ -42,59 +36,20 @@ function npm(args, options) {
   return execFileSync('npm', args, { cwd: directory, shell: process.platform === 'win32', ...options });
 }
 
-function parseVersion(version) {
-  const match = version.match(/^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/);
-  if (!match)
-    return undefined;
-  return { release: [+match[1], +match[2], +match[3]], prerelease: match[4] ? match[4].split('.') : [] };
-}
-
-// Semver precedence: negative when a is lower than b.
-function compareVersions(a, b) {
-  const va = parseVersion(a);
-  const vb = parseVersion(b);
-  for (let i = 0; i < 3; i++) {
-    if (va.release[i] !== vb.release[i])
-      return va.release[i] - vb.release[i];
-  }
-  // 1.2.3-alpha is lower than 1.2.3.
-  if (!va.prerelease.length || !vb.prerelease.length)
-    return vb.prerelease.length - va.prerelease.length;
-  for (let i = 0; i < Math.max(va.prerelease.length, vb.prerelease.length); i++) {
-    const ia = va.prerelease[i];
-    const ib = vb.prerelease[i];
-    if (ia === ib)
-      continue;
-    if (ia === undefined || ib === undefined)
-      return ia === undefined ? -1 : 1;
-    const na = /^\d+$/.test(ia);
-    const nb = /^\d+$/.test(ib);
-    if (na && nb)
-      return +ia - +ib;
-    if (na !== nb)
-      return na ? -1 : 1;
-    return ia < ib ? -1 : 1;
-  }
-  return 0;
-}
-
 const readLock = () => JSON.parse(fs.readFileSync(path.join(directory, 'package-lock.json'), 'utf8'));
 const current = readLock().packages[`node_modules/${PACKAGE}`].version;
+const latest = npm(['view', `${PACKAGE}@${TAG}`, 'version'], { encoding: 'utf8' }).trim();
+// Without a version, npm would install the stable release.
+if (!latest)
+  throw new Error(`npm has no ${PACKAGE}@${TAG}.`);
 
-const time = JSON.parse(npm(['view', PACKAGE, 'time', '--json'], { encoding: 'utf8', maxBuffer: 64 << 20 }));
-const cutoff = Date.now() - MIN_AGE_DAYS * DAY;
-const newest = Object.keys(time)
-    .filter(version => parseVersion(version) && new Date(time[version]).getTime() <= cutoff)
-    .sort(compareVersions)
-    .pop();
-
-if (!newest || compareVersions(newest, current) <= 0) {
-  console.log(`Nothing to roll: ${PACKAGE} is at ${current}, and the newest version that is at least ${MIN_AGE_DAYS} days old is ${newest}.`);
+if (latest === current) {
+  console.log(`Nothing to roll: ${PACKAGE} is at ${current}, the latest @${TAG}.`);
   process.exit(0);
 }
 
-console.log(`Rolling ${PACKAGE} from ${current} to ${newest}, published on ${time[newest].slice(0, 10)}.`);
-npm(['install', `${PACKAGE}@${newest}`, '--save-dev', '--save-exact', '--package-lock-only', '--no-audit', '--no-fund'], { stdio: 'inherit' });
+console.log(`Rolling ${PACKAGE} from ${current} to ${latest}.`);
+npm(['install', `${PACKAGE}@${latest}`, '--save-dev', '--save-exact', '--package-lock-only', '--no-audit', '--no-fund'], { stdio: 'inherit' });
 
 // npm writes the URLs of the registry that it is configured with. Only the public registry can be committed.
 const foreign = Object.values(readLock().packages).map(entry => entry.resolved).filter(resolved => resolved && !resolved.startsWith(REGISTRY));
@@ -103,4 +58,4 @@ if (foreign.length) {
   process.exit(1);
 }
 if (process.env.GITHUB_OUTPUT)
-  fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${newest}\n`);
+  fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${latest}\n`);

@@ -1,5 +1,4 @@
-# Opens a pull request that rolls @playwright/test to the newest version that was published at
-# least 8 days ago.
+# Opens a pull request that rolls @playwright/test to the latest alpha, @playwright/test@next.
 name: "PR: roll @playwright/test"
 
 on:
@@ -26,26 +25,10 @@ jobs:
     - name: Roll
       id: roll
       run: node utils/roll-playwright.js
-    - name: Push branch
-      id: push
-      if: ${{ steps.roll.outputs.version }}
-      env:
-        BRANCH: roll-playwright/${{ steps.roll.outputs.version }}
-        TITLE: "chore: roll @playwright/test to ${{ steps.roll.outputs.version }}"
-      run: |
-        if git ls-remote --exit-code --heads origin "refs/heads/$BRANCH" > /dev/null; then
-          echo "The $BRANCH branch is on the remote already."
-          exit 0
-        fi
-        git config --global user.name microsoft-playwright-automation[bot]
-        git config --global user.email 203992400+microsoft-playwright-automation[bot]@users.noreply.github.com
-        git checkout -b "$BRANCH"
-        git add package.json package-lock.json
-        git commit -m "$TITLE"
-        git push origin "$BRANCH"
-        echo "pushed=true" >> "$GITHUB_OUTPUT"
+    # The app opens the pull request, so that CI runs on it. The token comes before the push: a
+    # run that cannot get it must not leave a branch behind.
     - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-      if: ${{ steps.push.outputs.pushed }}
+      if: ${{ steps.roll.outputs.version }}
       id: app-token
       with:
         client-id: ${{ vars.PLAYWRIGHT_APP_CLIENT_ID }}
@@ -53,11 +36,24 @@ jobs:
         permission-contents: read
         permission-pull-requests: write
     - name: Create Pull Request
-      if: ${{ steps.push.outputs.pushed }}
+      if: ${{ steps.roll.outputs.version }}
       env:
         GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        GH_REPO: ${{ github.repository }}
         BRANCH: roll-playwright/${{ steps.roll.outputs.version }}
         TITLE: "chore: roll @playwright/test to ${{ steps.roll.outputs.version }}"
       run: |
+        EXISTING=$(gh pr list --head "$BRANCH" --state all --json number --jq '.[0].number // empty')
+        if [[ -n "$EXISTING" ]]; then
+          echo "Pull request #$EXISTING rolls to this version already."
+          exit 0
+        fi
+        git config --global user.name microsoft-playwright-automation[bot]
+        git config --global user.email 203992400+microsoft-playwright-automation[bot]@users.noreply.github.com
+        git checkout -b "$BRANCH"
+        git add package.json package-lock.json
+        git commit -m "$TITLE"
+        # Replaces a branch that an earlier run pushed and then did not open a pull request for.
+        git push --force origin "$BRANCH"
         NUMBER=$(gh api "repos/$GITHUB_REPOSITORY/pulls" -f head="$BRANCH" -f base=main -f title="$TITLE" --jq .number)
         echo "Created https://github.com/$GITHUB_REPOSITORY/pull/$NUMBER"
