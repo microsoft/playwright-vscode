@@ -17,6 +17,7 @@
 import fs from 'fs';
 import path from 'path';
 import StackUtils from 'stack-utils';
+import { changedCallLines } from './babelHighlightUtil';
 import { DebugHighlight } from './debugHighlight';
 import { installBrowsers, installPlaywright } from './installer';
 import * as reporterTypes from './upstream/reporter';
@@ -48,6 +49,12 @@ export async function activate(context: vscodeTypes.ExtensionContext) {
   // Do not await, quickly run the extension, schedule work.
   void new Extension(require('vscode'), context).activate();
 }
+
+type GitExtension = {
+  getAPI(version: 1): {
+    getRepository(uri: vscodeTypes.Uri): { diffWithHEAD(file: string): Promise<string> } | null;
+  };
+};
 
 export class Extension implements RunHooks {
   private _vscode: vscodeTypes.VSCode;
@@ -221,6 +228,7 @@ export class Extension implements RunHooks {
         const project = openTestCase ? ancestorProject(openTestCase) : model.enabledProjects()[0]?.project;
         await this._reusedBrowser.record(model, project);
       }),
+      vscode.commands.registerCommand('pw.extension.command.runChangedTests', () => this._runChangedTests()),
       vscode.commands.registerCommand('pw.extension.command.toggleModels', async () => {
         this._settingsView.toggleModels();
       }),
@@ -467,6 +475,35 @@ export class Extension implements RunHooks {
       for (const model of this._models.enabledModels())
         await model.addToWatch(request.include, cancellationToken!);
     }
+  }
+
+  private async _runChangedTests() {
+    const vscode = this._vscode;
+    const document = vscode.window.activeTextEditor?.document;
+    if (!document || document.isDirty || document.uri.scheme !== 'file')
+      return vscode.window.showWarningMessage(vscode.l10n.t('Open a saved Playwright test file first.'));
+    const version = document.version;
+    const file = uriToPath(document.uri);
+    let patch: string;
+    try {
+      const git = await vscode.extensions.getExtension<GitExtension>('vscode.git')?.activate();
+      const repository = git?.getAPI(1).getRepository(document.uri);
+      if (!repository)
+        return vscode.window.showWarningMessage(vscode.l10n.t('No Git repository found for this file.'));
+      patch = await repository.diffWithHEAD(file);
+    } catch {
+      return vscode.window.showWarningMessage(vscode.l10n.t('Could not compare this file with Git HEAD.'));
+    }
+
+    await this._ensureTestsInAllModels([file]);
+    if (document.isClosed || document.version !== version)
+      return vscode.window.showWarningMessage(vscode.l10n.t('The file changed. Please try again.'));
+    const lines = changedCallLines(document.getText(), file, patch);
+    const fileItem = this._testTree.testItemForFile(file);
+    const items = fileItem ? this._testTree.collectTestsInside(fileItem).filter(item => item.range && lines.has(item.range.start.line + 1)) : [];
+    if (!items.length)
+      return vscode.window.showWarningMessage(vscode.l10n.t('No Playwright tests contain added or modified lines.'));
+    await this._queueTestRun(new vscode.TestRunRequest(items), 'run');
   }
 
   private async _queueTestRun(request: vscodeTypes.TestRunRequest, mode: 'run' | 'debug') {

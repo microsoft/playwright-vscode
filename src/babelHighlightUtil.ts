@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+import { patchCoordinates } from '@mattbusel/throng-review/coordinates';
 import path from 'path';
 import { t, parse, ParseResult, traverse, SourceLocation, babelPresetTypescript, babelPluginProposalDecorators } from './babelBundle';
 import { asyncMatchers, pageMethods, locatorMethods } from './methodNames';
@@ -54,6 +55,36 @@ function getAst(text: string, fsPath: string) {
     }
   }
   return ast;
+}
+
+// Playwright reports the declaration line, while a Git edit can be anywhere in its callback.
+export function changedCallLines(text: string, fsPath: string, patch: string): Set<number> {
+  const changed = new Set<number>();
+  for (const row of patchCoordinates(patch)) {
+    if (row.type === 'added')
+      changed.add(row.newLine);
+  }
+  if (!changed.size)
+    return changed;
+  const ast = getAst(text, fsPath);
+  if (!ast)
+    return changed;
+
+  const lines = new Set(changed);
+  traverse(ast, {
+    CallExpression({ node }) {
+      if (!node.loc)
+        return;
+      const { start, end } = node.loc;
+      for (let line = start.line; line <= end.line; ++line) {
+        if (changed.has(line)) {
+          lines.add(start.line);
+          break;
+        }
+      }
+    },
+  });
+  return lines;
 }
 
 export function locatorForSourcePosition(text: string, vars: { pages: string[], locators: string[] }, fsPath: string, position: SourcePosition): string | undefined {
