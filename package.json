@@ -56,6 +56,11 @@
       },
       {
         "category": "Test",
+        "command": "pw.extension.command.runChangedTests",
+        "title": "%contributes.command.pw.extension.command.runChangedTests%"
+      },
+      {
+        "category": "Test",
         "icon": "$(gear)",
         "command": "pw.extension.command.toggleModels",
         "title": "%contributes.command.pw.extension.command.toggleModels%"
@@ -225,6 +230,7 @@
     "@babel/helper-plugin-utils": "^7.22.5",
     "@babel/plugin-proposal-decorators": "^7.24.7",
     "@babel/traverse": "^7.23.2",
+    "@mattbusel/throng-review": "git+https://github.com/Mattbusel/throng.git#fd6da3d9f99a845a6fd16a3b29255f2c13b6d314",
     "stack-utils": "^2.0.6",
     "which": "^4.0.0",
     "ws": "^8.23.0"

@@ -1,4 +1,5 @@
 {
+  "contributes.command.pw.extension.command.runChangedTests": "Run Playwright Tests Touched by Git Changes in Active File",
   "description": "Run Playwright Test tests in Visual Studio Code.",
   "contributes.command.pw.extension.install": "Install Playwright",
   "contributes.command.pw.extension.installBrowsers": "Install Playwright Browsers",

@@ -50,6 +50,12 @@ You can use the Testing sidebar to run a single test or a group of tests with a 
 
 ![run-multiple-tests](https://github.com/microsoft/playwright-vscode/assets/13063165/542fb6c4-15ee-4f54-b542-215569c83fbf)
 
+## Run tests touched by Git changes
+
+Save a tracked test file and choose **Test: Run Playwright Tests Touched by Git Changes in Active File** in the Command Palette. With VS Code's Git extension enabled, this compares the file to HEAD, including staged and unstaged changes. It runs discovered tests with added or edited lines in their declaration or body. Tests declared on the same line run together.
+
+This shortcut skips deletion-only edits, shared setup and changes in other files. If the file cannot be parsed, only changed declaration lines match. Use a full run to check indirect effects.
+
 ## Run tests in watch mode
 
 Click the "eye" icon to run tests in watch mode. This will re-run the watched tests when you save your changes.

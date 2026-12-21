@@ -1449,3 +1449,31 @@ test('should run both file and specific test from another file', async ({ activa
       passed
   `);
 });
+
+test('run only tests with changed bodies', async ({ activate }) => {
+  const { vscode, testController } = await activate({
+    'playwright.config.js': `module.exports = { testDir: 'tests' }`,
+    'tests/test.spec.ts': `
+      import { test } from '@playwright/test';
+      test('unchanged', async () => { throw Error(); });
+      test('edited', async () => {
+        const x = 42;
+      });
+    `,
+  });
+  await vscode.openEditors('**/test.spec.ts');
+  const repository = { diffWithHEAD: async () => '@@ -5 +5 @@\n-        const x = 41;\n+        const x = 42;' };
+  Object.assign(vscode.extensions, {
+    getExtension: () => ({ activate: async () => ({ getAPI: () => ({ getRepository: () => repository }) }) }),
+  });
+  await vscode.commands.executeCommand('pw.extension.command.runChangedTests');
+  await expect(testController).toHaveTestTree(`
+    -   tests
+      -   test.spec.ts
+        -   unchanged [2:0]
+        - ✅ edited [3:0]
+  `);
+  repository.diffWithHEAD = async () => '@@ -5 +4,0 @@\n-        const x = 41;';
+  await vscode.commands.executeCommand('pw.extension.command.runChangedTests');
+  expect(vscode.warnings).toContain('No Playwright tests contain added or modified lines.');
+});
