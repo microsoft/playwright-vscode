@@ -18,7 +18,9 @@ import { enableConfigs, expect, selectConfig, selectTestItem, test, traceViewerI
 
 test.skip(({ showTrace }) => !showTrace);
 
-test('@smoke should open trace viewer', async ({ activate }) => {
+test('@smoke should open trace viewer', {
+  annotation: { type: 'issue', description: 'https://github.com/microsoft/playwright-vscode/issues/857' },
+}, async ({ activate, request }) => {
   const { vscode, testController } = await activate({
     'playwright.config.js': `module.exports = { testDir: 'tests' }`,
     'tests/test.spec.ts': `
@@ -33,7 +35,12 @@ test('@smoke should open trace viewer', async ({ activate }) => {
 
   await expect.poll(() => traceViewerInfo(vscode)).toMatchObject({
     traceFile: expect.stringContaining('pass'),
+    serverUrlPrefix: expect.stringMatching(/^http:\/\/127\.0\.0\.1:\d+$/),
   });
+
+  const { serverUrlPrefix } = (await traceViewerInfo(vscode))!;
+  const response = await request.get(serverUrlPrefix!);
+  expect(response.ok()).toBeTruthy();
 });
 
 test('should change opened file in trace viewer', async ({ activate }) => {
