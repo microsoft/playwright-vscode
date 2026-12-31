@@ -58,7 +58,7 @@ export class SpawnTraceViewer implements TraceViewer {
       return;
     const allArgs = [this._config.cli, 'show-trace', `--stdin`];
     if (this._vscode.env.remoteName) {
-      allArgs.push('--host', '0.0.0.0');
+      allArgs.push('--host', '127.0.0.1');
       allArgs.push('--port', '0');
     }
     const traceViewerProcess = spawn(node, allArgs, {
