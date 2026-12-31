@@ -216,7 +216,7 @@
     "eslint": "^8.57.0",
     "eslint-plugin-notice": "^0.9.10",
     "eslint-plugin-react-hooks": "^4.6.0",
-    "glob": "^14.0.6",
+    "glob": "^15.0.14",
     "minimatch": "^11.0.25",
     "typescript": "^5.4.3"
   },
