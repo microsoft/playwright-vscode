@@ -19,7 +19,7 @@ export function registerTerminalLinkProvider(vscode: vscodeTypes.VSCode): vscode
   return vscode.window.registerTerminalLinkProvider({
     provideTerminalLinks: (context, token) => {
       // The end is either two spaces (box is expanded) or the right box character (end of box is reached).
-      const supportedCommands = /((npx|pnpm exec|yarn) playwright (show-report|show-trace|install).*?)(  | ║|$)/;
+      const supportedCommands = /((npx|pnpm exec|yarn) playwright (show-report|show-trace|install)(?: [a-zA-Z0-9_./\\:'"=+ -]*?)?)(  | ║|$)/;
       const match = context.line.match(supportedCommands);
       if (!match)
         return [];

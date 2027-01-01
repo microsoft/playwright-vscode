@@ -23,6 +23,7 @@ import { ChildProcessWithoutNullStreams, spawn } from 'child_process';
 import which from 'which';
 import { Browser, Page } from '@playwright/test';
 import { CancellationToken } from '../../src/vscodeTypes';
+import type { TerminalLinkProvider } from 'vscode';
 
 /* eslint-disable no-restricted-properties */
 
@@ -996,6 +997,7 @@ export class VSCode {
   private _webViewsByPanelType = new Map<string, Set<Page>>();
   readonly webViews = new Map<string, Page>();
   readonly commandLog: string[] = [];
+  terminalLinkProvider?: TerminalLinkProvider;
   readonly l10n = new L10n();
   lastWithProgressData: any;
   lastWithProgressToken?: CancellationTokenSource;
@@ -1156,7 +1158,10 @@ export class VSCode {
     this.window.showQuickPick = async (options: any) => {
       return this.window.mockQuickPick(options);
     };
-    this.window.registerTerminalLinkProvider = () => disposable;
+    this.window.registerTerminalLinkProvider = (provider: TerminalLinkProvider) => {
+      this.terminalLinkProvider = provider;
+      return disposable;
+    };
     Object.defineProperty(this.window, 'activeColorTheme', {
       get: () => {
         const theme: string = this.workspace.getConfiguration('workbench').get('colorTheme', 'Dark Modern');
